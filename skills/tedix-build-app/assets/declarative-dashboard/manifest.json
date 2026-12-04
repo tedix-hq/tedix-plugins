@@ -1,0 +1,203 @@
+{
+	"entry": "tedix:app/catalog",
+	"description": "View live sheet KPIs, trends, and searchable tables in native Tedix OS style",
+	"capabilities": [],
+	"resourceGrants": [
+		{ "slot": "activity_sheet", "operations": ["outputs.read"] },
+		{ "slot": "snapshots_sheet", "operations": ["outputs.read"] }
+	],
+	"config": {
+		"version": 1,
+		"title": "Workspace Analytics",
+		"subtitle": "Live metrics and trends read directly from workspace sheets",
+		"state": {
+			"tab": "overview",
+			"window": { "preset": "all" }
+		},
+		"dataSources": {
+			"activity": {
+				"slot": "activity_sheet",
+				"dateColumn": "Date"
+			},
+			"snapshots": {
+				"slot": "snapshots_sheet",
+				"dateColumn": "Date"
+			}
+		},
+		"root": "page",
+		"elements": {
+			"page": {
+				"type": "Stack",
+				"gap": "md",
+				"children": ["controls", "kpis", "sections"]
+			},
+			"controls": {
+				"type": "Stack",
+				"direction": "horizontal",
+				"gap": "sm",
+				"align": "between",
+				"children": ["dateFilter", "refreshBtn"]
+			},
+			"dateFilter": {
+				"type": "DateRangeFilter",
+				"label": "Time range",
+				"statePath": "/window",
+				"allowCustomRange": true,
+				"presets": [
+					{ "value": "all", "label": "All time" },
+					{ "value": "7d", "label": "7 days" },
+					{ "value": "30d", "label": "30 days" },
+					{ "value": "90d", "label": "90 days" }
+				]
+			},
+			"refreshBtn": {
+				"type": "Button",
+				"label": "Reload",
+				"variant": "outline",
+				"action": { "kind": "refresh" }
+			},
+			"kpis": {
+				"type": "MetricGrid",
+				"columns": 3,
+				"metrics": [
+					{
+						"label": "Latest score",
+						"description": "Most recent snapshot",
+						"value": {
+							"$sheet": {
+								"source": "snapshots",
+								"op": "latest",
+								"column": "Total score"
+							}
+						}
+					},
+					{
+						"label": "Items in window",
+						"description": "Rows matching time range",
+						"value": {
+							"$sheet": {
+								"source": "activity",
+								"op": "count",
+								"dateFilterPath": "/window"
+							}
+						}
+					},
+					{
+						"label": "Summed upvotes",
+						"description": "Total across time range",
+						"value": {
+							"$sheet": {
+								"source": "activity",
+								"op": "sum",
+								"column": "Upvotes",
+								"dateFilterPath": "/window"
+							}
+						}
+					}
+				]
+			},
+			"sections": {
+				"type": "Tabs",
+				"label": "Views",
+				"statePath": "/tab",
+				"defaultValue": "overview",
+				"variant": "underline",
+				"tabs": [
+					{ "value": "overview", "label": "Overview", "child": "overviewGrid" },
+					{ "value": "log", "label": "Activity log", "child": "logCard" }
+				]
+			},
+			"overviewGrid": {
+				"type": "Grid",
+				"columns": 2,
+				"children": ["channelsCard", "trendCard"]
+			},
+			"channelsCard": {
+				"type": "Card",
+				"title": "Top channels",
+				"description": "Item count grouped by channel",
+				"children": ["channelBars"]
+			},
+			"channelBars": {
+				"type": "HorizontalBars",
+				"label": "Top channels",
+				"items": {
+					"$sheet": {
+						"source": "activity",
+						"op": "groupBy",
+						"groupBy": "Channel",
+						"limit": 10,
+						"dateFilterPath": "/window"
+					}
+				}
+			},
+			"trendCard": {
+				"type": "Card",
+				"title": "Daily volume",
+				"description": "Tracked items per day in the selected range",
+				"children": ["trendChart"]
+			},
+			"trendChart": {
+				"type": "Chart",
+				"label": "Daily activity",
+				"chartType": "bar",
+				"height": 240,
+				"categories": {
+					"$sheet": {
+						"source": "activity",
+						"op": "series",
+						"column": "__categories__",
+						"dateFilterPath": "/window"
+					}
+				},
+				"series": [
+					{
+						"name": "Items",
+						"type": "bar",
+						"tone": 1,
+						"values": {
+							"$sheet": {
+								"source": "activity",
+								"op": "series",
+								"dateFilterPath": "/window"
+							}
+						}
+					}
+				]
+			},
+			"logCard": {
+				"type": "Card",
+				"title": "Tracked rows",
+				"description": "Searchable, sortable rows from the bound activity sheet",
+				"children": ["logTable"]
+			},
+			"logTable": {
+				"type": "DataTable",
+				"caption": "Activity rows",
+				"searchable": true,
+				"searchPlaceholder": "Search title or channel…",
+				"pageSize": 15,
+				"emptyTitle": "No matching rows",
+				"emptyDescription": "Bind the activity sheet slot or widen the selected time range to see rows here.",
+				"data": {
+					"$sheet": {
+						"source": "activity",
+						"op": "rows",
+						"dateFilterPath": "/window"
+					}
+				},
+				"columns": [
+					{ "key": "Date", "label": "Date" },
+					{ "key": "Channel", "label": "Channel", "format": "badge" },
+					{ "key": "Title", "label": "Title" },
+					{
+						"key": "Upvotes",
+						"label": "Upvotes",
+						"align": "end",
+						"format": "number"
+					}
+				]
+			}
+		}
+	}
+}
