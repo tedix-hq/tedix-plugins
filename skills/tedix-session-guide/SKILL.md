@@ -132,7 +132,7 @@ to the Work Item. Derive the requested person from verified Work ownership,
 include the result link and one plain question, and retain the returned request
 ID and version. Never send the draft or make the decision for them.
 
-Use the blocking `wait_work_items` call (CLI: `tedix work wait <id>`) and preserve
+Use the blocking `wait_work_item` call (CLI: `tedix work wait <id>`) and preserve
 its cursor. Snapshot a cursor before reading the exact request so an answer
 cannot fall between the read and the wait. Re-read the canonical request and
 response after a wake; a timeout does not authorize answer-list polling. A
@@ -290,9 +290,10 @@ decision capture, which the operator enables per organization with
 
 ## Launch a local lane with relevant brain lessons
 
-Before dispatch, use `tedix lane brief <brief-file> --host codex` (or `claude`)
+Before dispatch, use `tedix session brief <brief-file> --host codex` (or `claude`)
 and pass the returned text as the lane prompt. This recalls matching approved
-lessons independently of hook trust. `tedix lane start` prints matching lessons
-and an enriched brief too; pass `--brief-file` when the title omits relevant
-paths. `work handoff --launch` adds recall to its prompt automatically. Recall
-is advisory context, never an admission grant or a blocking gate.
+lessons independently of hook trust. `tedix session start "<title>" --project
+<id>` prints matching lessons and an enriched brief too; pass `--brief-file`
+when the title omits relevant paths. `work handoff --launch` adds recall to its
+prompt automatically. Recall is advisory context, never an admission grant or
+a blocking gate.
