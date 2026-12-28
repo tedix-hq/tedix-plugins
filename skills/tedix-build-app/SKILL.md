@@ -48,21 +48,21 @@ the mode above:
   `client.tsx`, `server.ts` or iframe.
 - **TSX operations directory (`client.tsx` + `server.ts`):** copy
   [the directory starter](assets/operations-directory/README.md), its
-  [client](assets/operations-directory/client.tsx),
-  [server](assets/operations-directory/server.ts) and
+  [client](https://github.com/tedix-hq/tedix-plugins/blob/v0.2.17/skills/tedix-build-app/assets/operations-directory/client.tsx),
+  [server](https://github.com/tedix-hq/tedix-plugins/blob/v0.2.17/skills/tedix-build-app/assets/operations-directory/server.ts) and
   [manifest](assets/operations-directory/manifest.json) for filterable queues
   that paint sheet rows immediately via `outputs.read` and hydrate shared KV
   statuses asynchronously via `app.call`.
 - **TSX analytics dashboard (`client.tsx` + `server.ts`):** copy
   [the analytics starter](assets/analytics-dashboard/README.md), its
-  [client](assets/analytics-dashboard/client.tsx),
-  [server](assets/analytics-dashboard/server.ts) and
+  [client](https://github.com/tedix-hq/tedix-plugins/blob/v0.2.17/skills/tedix-build-app/assets/analytics-dashboard/client.tsx),
+  [server](https://github.com/tedix-hq/tedix-plugins/blob/v0.2.17/skills/tedix-build-app/assets/analytics-dashboard/server.ts) and
   [manifest](assets/analytics-dashboard/manifest.json) when custom multi-sheet
   joins, sparklines or file exports (`tedix.registerExport`) outgrow
   `tedix:app/catalog`.
 - **Plain JS card review (`client.js` + `server.js`):** copy
   [the review starter](assets/sheet-review/README.md), its
-  [client](assets/sheet-review/client.js), [server](assets/sheet-review/server.js)
+  [client](https://github.com/tedix-hq/tedix-plugins/blob/v0.2.17/skills/tedix-build-app/assets/sheet-review/client.js), [server](https://github.com/tedix-hq/tedix-plugins/blob/v0.2.17/skills/tedix-build-app/assets/sheet-review/server.js)
   and [manifest](assets/sheet-review/manifest.json). It reads a sheet and saves
   shared ratings in app storage; it never changes the sheet.
 
@@ -91,6 +91,8 @@ scripts or arbitrary npm packages, the sandbox provides a zero-network
   `Skeleton`, `EmptyState`, `Alert`, `Status`, `Icon`, `useTedixContext`,
   `useFocusAnchor`),
 - `"tedix:ui"`, `"tedix:charts"` and `"tedix:icons"` for modular ES module apps,
+- `"tedix:delta"` (`track`, `appendText`, `applyImmutable`) to send only what
+  changed in shared state; server files can import it too,
 - relative static imports (`./header.tsx`, `./metrics.js`, `./copy.json`) across
   the app's own files (excluding `server.js` / `server.ts`).
 
@@ -161,6 +163,13 @@ button.addEventListener("click", async () => {
 Export `class App` from `server.js`; its constructor receives `(ctx, env)`.
 Use synchronous `ctx.storage.kv.get/put/delete/list` for durable app state.
 An App instance is created per call; instance fields are not persistence.
+To show other people's saves on open screens, never poll. Register
+`tedix.onStateChange(refresh)` in the client: Tedix runs `refresh` after any
+stored change, once at a time, and not while the tab is hidden. `refresh`
+calls a method that saves nothing (a save would make every screen run again),
+declared in `operations` with `"effect": "read"` so plain reads stay out of
+the app's Runs. Load once yourself on start.
+
 `env.CONFIG` is the full manifest config (settings under `.settings`).
 `env.TEDIX` is a scoped capability valid only during that invocation:
 
@@ -169,11 +178,47 @@ const { revision } = await this.env.TEDIX.outputsRead(slot, {});
 const content = revision.content;
 ```
 
-To show a project's live Work board, bind a slot to a Tedix `project`
-resource and grant it `work.read`; then
+For a Work board, bind a workspace slot to an active Tedix `project` and grant
+that slot `work.read`. Use a tenant-scoped binding for a group picker. A machine
+caller also needs `mcp:work.read`. Read on open and Reload. The board read
 `await this.env.TEDIX.workRead(slot, {limit, offset})` returns
-`{project, rows, pagination}` for that project only (limit at most 50). Read
-on open and on Reload instead of copying Work into a sheet.
+`{project, rows, pagination}` with at most 50 rows.
+
+For a group picker, use this server method. Take the slot from app settings.
+On first open, call without a selection. Use the returned project and group
+IDs for the next call. Keep the picker available even when no groups exist.
+
+```js
+async board(selection) {
+  const slot = this.env.CONFIG.settings.slot;
+  const page = await this.env.TEDIX.workRead(slot, { view: "groups" });
+  if (!selection || selection.projectId !== page.project.id ||
+      !page.groups.some(group => group.id === selection.epicId)) {
+    return { page, members: null };
+  }
+  const members = await this.env.TEDIX.workRead(slot, {
+    view: "group", projectId: page.project.id, epicId: selection.epicId
+  });
+  return { page, members };
+}
+```
+
+This example shows the first page. For more groups, pass `nextCursor` as
+`cursor` with the returned `project.id` as `projectId` and validate against
+that page. Clear old rows on a project change. If a member refresh fails
+because an item moved, reload the group without `workItemIds`. If the group
+is no longer available, return to the picker. On a denied picker read, show
+“Ask the workspace owner to check the project link and your Work access.”
+Offer Reload. Never try another slot or present a denied read as an empty list.
+
+Check the first build with a test project and a fake Work reader.
+
+1. Open without a saved project. The first call passes only the slot and
+   `{ view: "groups" }`. An empty result still shows the bound project.
+2. Select a group, then remove it from the test reader's next page. Reopen
+   with the old selection. The picker stays visible and sends no member read.
+3. Reject the picker read with `FORBIDDEN`. Confirm the client shows the
+   access message and Reload. Restore access and reload the same slot.
 
 Build callers may also use `outputsWrite(slot, {content, expectedRevision})`,
 `connectionsCall` and `skillsRun` when the
@@ -210,7 +255,7 @@ when reduced motion is on, which it cannot do for JavaScript timers.
 In TSX apps (`client.tsx`), import components directly from `"@tedix/gadget-ui"`
 and icons from `"tedix:icons"`. In modular JS apps (`client.js`), import from
 `"tedix:ui"`, `"tedix:charts"` and `"tedix:icons"` (or paste
-[the UI kit](assets/ui-kit.js) unchanged at the top of a single-file
+[the UI kit](https://github.com/tedix-hq/tedix-plugins/blob/v0.2.17/skills/tedix-build-app/assets/ui-kit.js) unchanged at the top of a single-file
 `client.js`). It defines `ui` with accessible, themed building blocks:
 
 | Helper                                                                          | Gives you                                                                     |

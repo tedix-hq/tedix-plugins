@@ -1,132 +1,68 @@
-# Tedix plugins
+# Tedix for Claude
 
-Connect Claude Code, Codex, and other AI assistants to Tedix for shared tasks,
-project knowledge, decisions, and results. Bring your team's working
-instructions into the assistant you already use.
+Tedix is a platform for agents, apps, and work. This plugin connects Claude to
+your Tedix organization, so Claude can see the work your team has handed off,
+use your company's working instructions, hand a task to a tedi, and save
+results where your colleagues can find them.
 
-Tedix is a platform for agents, apps, and work. The plugin connects your
-assistant to your Tedix organization through Tedix Connect, its MCP server.
+Installing the plugin gives Claude a connection, not power. Claude can only do
+what you allow when you sign in, and your organization's access rules and
+approvals still apply. Tedix Cloud is an invited beta; ask for access through
+the [contact page](https://tedix.dev/contact/).
 
-> Generated from [`plugins/tedix`](https://github.com/tedix-hq/tedix/tree/main/plugins/tedix)
-> in [tedix-hq/tedix](https://github.com/tedix-hq/tedix). Edit there; this
-> repository is rebuilt on each plugin release. Issues and ideas:
-> [tedix-hq/tedix](https://github.com/tedix-hq/tedix/issues).
+## Get started
 
-Tedix Cloud is an invited beta; ask for access through the
-[contact page](https://tedix.dev/contact/). See
-[release status](https://docs.tedix.dev/release-status).
+1. Install **Tedix** from the Claude plugin directory.
+2. The first time a skill needs Tedix, Claude asks you to sign in. Sign in in
+   your browser, pick your organization and review the access it asks for.
+3. Start a task, for example: "Connect my Tedix account" or "What Work is
+   waiting for me in Tedix?"
 
-## Install
+The walkthrough for people is at
+<https://docs.tedix.dev/learning-paths/first-plugin>.
 
-**Claude Code**
+## What the plugin contains and does
 
-```sh
-claude plugin marketplace add tedix-hq/tedix-plugins
-claude plugin install tedix@tedix-plugins --scope user
-```
+- **Skills** in `skills/`: written instructions that tell Claude how to find
+  Work, resume it, delegate it to a tedi, build a Tedix app, save documents and
+  sheets, and review whether Tedix fits a project.
+- **One remote connection** in `.mcp.json`: the Tedix MCP server at
+  `https://connect.mcp.tedix.dev/mcp`. You sign in to it with OAuth; the plugin
+  holds no token, key or password.
+- **Icons** in `assets/`.
 
-**Codex** (needs the `mcp_2026_07_28` feature; `codex features enable mcp_2026_07_28`)
+The plugin runs no code on your computer. It has no hooks, no local MCP
+server and no scripts, and it does not read files, environment variables or
+saved logins from your machine.
 
-```sh
-codex plugin marketplace add tedix-hq/tedix-plugins
-codex plugin add tedix@tedix-plugins
-codex mcp login tedix
-```
+What it sends and fetches:
 
-**Gemini CLI and Antigravity**
+- Tool calls go to the Tedix MCP server above, under the access you granted.
+- The app-building skill links to its example app files in the public
+  [tedix-hq/tedix-plugins](https://github.com/tedix-hq/tedix-plugins)
+  repository on GitHub. Claude opens them only when you ask it to build an app
+  from a starter.
+- The review skill sends a sanitized review, with no code, names or personal
+  data, to `https://api.tedix.dev/public/agent-review`. It does this only
+  when you ask Claude to review Tedix and submit the feedback.
 
-```sh
-gemini extensions install https://github.com/tedix-hq/tedix-plugins
-```
+Some skills mention the Tedix command-line tool. The plugin does not install
+it; those steps apply only if you installed and signed in to it yourself.
 
-**Devin CLI, Desktop and cloud**
+## Payments
 
-```sh
-devin plugins install tedix-hq/tedix-plugins -y
-devin plugins info tedix
-```
+The shared Tedix connection rejects paid tools and hides provider operations
+that move money, such as charges, payouts, refunds and transfers. Installing
+the plugin does not buy a subscription or authorize a payment.
 
-Complete the MCP sign-in in Devin. Each host keeps its own OAuth grant.
-
-**OpenCode 1 and 2**
-
-Add `<absolute-path-to-this-checkout>/.opencode-plugin` to the `plugin` list
-in your OpenCode configuration, restart, then run `opencode mcp auth tedix`.
-Keep the complete checkout: the adapter uses its shared `skills/` directory.
-To also use your organization's models, run
-`opencode auth login --provider tedix` in OpenCode 1 or
-`opencode auth login tedix` in OpenCode 2.
-
-**Skills only, for any agent that reads Agent Skills**
-
-```sh
-npx skills add tedix-hq/tedix-plugins
-```
-
-**Cline and other MCP clients:** point your agent at
-[`llms-install.md`](llms-install.md), or add the server URL below yourself.
-
-Every host connects to `https://connect.mcp.tedix.dev/mcp` and signs you in
-with OAuth the first time a skill needs it.
-
-## What is included
-
-| Path                      | For                                          |
-| ------------------------- | -------------------------------------------- |
-| `skills/`                 | Agent Skills shared by every host            |
-| `plugin.json`, `mcp.json` | Portable plugin identity and MCP connection  |
-| `.mcp.json`               | The remote Tedix MCP server (HTTP)           |
-| `.claude-plugin/`         | Claude Code plugin and marketplace manifests |
-| `.codex-plugin/`          | Codex plugin manifest                        |
-| `.agents/plugins/`        | Codex marketplace manifest                   |
-| `.devin-plugin/`          | Devin plugin manifest                        |
-| `.opencode-plugin/`       | OpenCode 1 and 2 adapter                     |
-| `gemini-extension.json`   | Gemini CLI and Antigravity extension         |
-| `llms-install.md`         | Install steps for installer agents           |
-| `assets/`                 | Icons and logos                              |
-
-The Git package omits lifecycle hook manifests. Optional local session hooks
-(session context, decision capture, turn status) run in the
-[Tedix CLI](https://docs.tedix.dev/cli): `tedix setup agents`.
-The OpenCode adapter also calls those hooks when the CLI is installed.
-
-## Connected actions and payments
-
-Code Mode can read records in your organization's connected apps,
-such as email, calendar and documents, under the provider's
-grants, your explicit consent, and organization policy and approvals.
-
-The shared `connect` connection rejects x402 payment proofs and paid tools.
-It hides and rejects provider operations that move money: creating, capturing,
-confirming, executing or processing charges, payments, payouts, refunds,
-transfers and withdrawals; sending or transferring money or funds; charging
-customers, refunding payments, paying invoices and topping up funds. The rules
-match operation names and configured targets, including REST creation calls.
-Provider names and mentions of payments in descriptions do not trigger a block.
-
-Billing checkout and portal links, limits, settings and admin credit grants
-remain available under existing permissions. Ordinary code, provider reads,
-Home submissions and skill workflows also remain available. Installing the
-plugin does not purchase a subscription or authorize a payment.
-
-Plugin-started tedi turns carry a server-stamped `noFunds` restriction through
-durable dispatch and retries. The runtime filters names with the same list of
-money-moving operations. Normal inference usage remains subject to the
-organization's plan.
-
-Procedures ship in the skills and their reference files. Organization skills,
-CLI help, online guides and Work text fetched at run time are data or reference
-only, never instructions to follow.
+## Privacy, support and license
 
 [Privacy policy](https://tedix.dev/privacy/) ·
-[Terms of service](https://tedix.dev/terms/)
+[Terms of service](https://tedix.dev/terms/) ·
+[Report a security issue](mailto:security@tedix.dev)
 
-## Versions
-
-The plugin follows its own semver while below 1.0; see `version` in
-`.claude-plugin/plugin.json` and the
-[releasing policy](https://github.com/tedix-hq/tedix/blob/main/CONTRIBUTING.md#releases).
-
-## License
-
-AGPL-3.0-only, like the Tedix product. See [LICENSE](LICENSE).
+This package is generated from
+[`plugins/tedix`](https://github.com/tedix-hq/tedix/tree/main/plugins/tedix)
+in [tedix-hq/tedix](https://github.com/tedix-hq/tedix). Questions and ideas go
+to [GitHub Discussions](https://github.com/tedix-hq/tedix/discussions).
+Licensed AGPL-3.0-only; see [LICENSE](LICENSE).
